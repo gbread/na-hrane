@@ -139,7 +139,7 @@ function makePlayer(el, d0, onStep) {
   $('#mi', el).onclick = e => { mir = !mir; e.currentTarget.setAttribute('aria-pressed', mir); cut(() => { i = 0; t = on ? 0 : 1; tilt = null; lap = 0; load(); }); };
   btn(); load(); raf = requestAnimationFrame(n => { last = n; tick(n); });
   const ro = new ResizeObserver(() => load()); ro.observe(sv);
-  return { stop() { cancelAnimationFrame(raf); ro.disconnect(); }, phase(n) { one(b.steps.findIndex(s => s.i === n)); } };
+  return { play() { if (calm || (on && !stop)) return; stop = false; then = false; on = true; rest = 0; btn(); }, pause() { on = false; btn(); }, stop() { cancelAnimationFrame(raf); ro.disconnect(); }, phase(n) { one(b.steps.findIndex(s => s.i === n)); } };
 }
 
 /* ---------- pohledy ---------- */
@@ -158,8 +158,9 @@ function home(sec, scroll) {
   const a = s => `<a href="#${s}" ${s === sec ? 'aria-current="true"' : ''}><b>${SEC[s].n}</b>${SEC[s].d} ${count(n(s))}.</a>`;
   app.innerHTML = `<section class="hero"><div class="in"><div class="top"><div><h1>${SEC[sec].n}: ${h.nazev.toLowerCase()}</h1><p>Modrá je levá noha, červená pravá. Šipka na brusli ukazuje špičku. Čím větší žlutý bod, tím víc váhy noha nese. Široká stopa znamená smyk: je tak široká, jak velká část nože se sune po ledě.</p></div><a class="btn" href="#${h.id}">Otevřít celé cvičení</a></div><div id="pl"></div></div></section>
   <div class="in"><div class="tree">${a('zaklady')}<svg class="fork" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V8M25 22V8H75V22" fill="none" stroke="var(--on)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${a('hokej')}${a('kraso')}${a('inline')}${a('sucho')}</div>
+  <a class="pband" href="#plany"><b>Nevíš, kde začít?</b><span>Vyber si plán, třeba prvních 5 lekcí na ledě, a nech se provést hlasem.</span></a>
   <div class="fil" id="seznam"><input type="search" id="q" placeholder="Hledat ve všech ${DR.length} cvičeních" aria-label="Hledat cvičení"><div class="row" id="lv">${['Vše', ...LVL.slice(1)].map((x, i) => `<button data-l="${i}" aria-pressed="${S.lvl === i}">${x}</button>`).join('')}</div></div>
-  <div class="row"><button data-o="fav" aria-pressed="${S.only === 'fav'}">Oblíbené</button><button data-o="done" aria-pressed="${S.only === 'done'}">Umím</button></div><div id="list"></div></div>`;
+  <div class="row"><button data-o="fav" aria-pressed="${S.only === 'fav'}">Oblíbené</button><button data-o="done" aria-pressed="${S.only === 'done'}">Umím</button></div><div id="list"></div><section id="mob" class="mob" hidden></section></div>`; mob();
   $('#q').value = S.q; $('#q').oninput = e => { S.q = e.target.value; list(sec); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { S.lvl = +b.dataset.l; app.querySelectorAll('[data-l]').forEach(x => x.setAttribute('aria-pressed', x === b)); list(sec); });
   app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.only = S.only === b.dataset.o ? '' : b.dataset.o; app.querySelectorAll('[data-o]').forEach(x => x.setAttribute('aria-pressed', x.dataset.o === S.only)); list(sec); });
@@ -169,19 +170,23 @@ const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let ac; const beep = () => { try { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .5); } catch {} };
 function detail(d) {
   const pi = S.plan.indexOf(d.id), next = pi >= 0 ? BY[S.plan[pi + 1]] : null, same = DR.filter(x => x.sec === d.sec), k = same.indexOf(d);
-  app.innerHTML = `<div class="in"><div class="head"><div><a href="#${d.sec}">‹ ${SEC[d.sec].n}</a><h1>${d.nazev}</h1><p id="cil"></p></div><div class="row"><button id="fav"></button><button id="done"></button><button id="add"></button></div></div>
+  app.innerHTML = `<div class="in"><div class="head"><div><a href="#${d.sec}">‹ ${SEC[d.sec].n}</a><h1>${d.nazev}</h1><p id="cil"></p></div><div class="row"><button id="hl" class="prim">Spustit s hlasem</button><button id="fav"></button><button id="done"></button><button id="add"></button></div></div>
   <div id="pl" data-big="1"></div><div class="cols"><section><h2>Jak na to</h2><p class="meta">Klepni na fázi a nákres se na ní zastaví.</p><ol class="st" id="st"></ol></section>
   <section><h2>Kolik</h2><p id="dav" style="margin:8px 0 20px"></p><h2>Časté chyby</h2><ul class="ch" id="ch"></ul><p class="tip" id="tip"></p>
-  <h2>Časovač</h2><div class="big" id="tm" role="timer">${mmss(d.min * 60)}</div><div class="row"><button id="ts" class="prim">Spustit</button><button id="tr">Znovu</button><button id="tp">+1 min</button></div>
+  <h2>Časovač</h2><div class="big" id="tm" role="timer">${mmss(d.min * 60)}</div><div class="row"><button id="ts" class="prim">Spustit</button><button id="tr">Znovu</button><button id="tp">+1 min</button><button id="zp">Zapsat do pokroku</button></div><p class="meta" id="nap" role="status" style="margin-top:8px"></p>
   ${pi >= 0 ? `<p style="margin-top:16px">${pi + 1}. z ${S.plan.length} v tréninku. ${next ? `Dál: <a href="#${next.id}">${next.nazev}</a>` : 'Poslední cvičení, hotovo.'} <a href="#trenink">Celý trénink</a></p>` : ''}</section></div>
-  <div class="row" style="justify-content:space-between">${same[k - 1] ? `<a class="btn" href="#${same[k - 1].id}">‹ ${same[k - 1].nazev}</a>` : '<span></span>'}${same[k + 1] ? `<a class="btn" href="#${same[k + 1].id}">${same[k + 1].nazev} ›</a>` : ''}</div></div>`;
+  <div class="row" style="justify-content:space-between">${same[k - 1] ? `<a class="btn" href="#${same[k - 1].id}">‹ ${same[k - 1].nazev}</a>` : '<span></span>'}${same[k + 1] ? `<a class="btn" href="#${same[k + 1].id}">${same[k + 1].nazev} ›</a>` : ''}</div>
+  <p class="rep"><b>Nesedí něco?</b> <a href="${issue(d)}" target="_blank" rel="noopener">Nahlásit chybu na GitHubu</a> (potřebuješ tam účet), nebo <button id="cp" class="lnk">zkopírovat text cvičení</button> a poslat ho, komu chceš. Trenér může projít <a href="#trener">všechna cvičení najednou</a>.</p></div>`;
+  const nap = () => { const l = lastOf(d.id); $('#nap').textContent = l ? `Naposledy ${agoT(ago(l))} (${cz(l)}).` : 'Zatím bez záznamu.'; }; nap();
+  $('#hl').onclick = () => ride([d.id], d.nazev, '', d.id); $('#cp').onclick = e => copy(plain(d), e.currentTarget);
+  $('#zp').onclick = () => { addLog(d.id, d.min); nap(); $('#nap').textContent = `Zapsáno ${d.min} min. ` + $('#nap').textContent; };
   const tog = (id, arr, a, b) => { const el = $('#' + id), r = () => { const o = S[arr].includes(d.id); el.textContent = o ? b : a; el.setAttribute('aria-pressed', o); }; el.onclick = () => { S[arr] = S[arr].includes(d.id) ? S[arr].filter(x => x !== d.id) : [...S[arr], d.id]; store.set(arr, S[arr]); r(); }; r(); };
   tog('fav', 'fav', 'Do oblíbených', 'Oblíbené'); tog('done', 'done', 'Už umím', 'Umím'); tog('add', 'plan', 'Přidat do tréninku', 'V tréninku');
   let sec = d.min * 60, run = false, end = 0; const tm = $('#tm'), ts = $('#ts');
   const show = () => { tm.textContent = mmss(sec); ts.textContent = run ? 'Pauza' : 'Spustit'; };
   ts.onclick = () => { ac ??= window.AudioContext && new AudioContext(); if (!sec) sec = d.min * 60; run = !run; end = Date.now() + sec * 1000; show(); };
   $('#tr').onclick = () => { run = false; sec = d.min * 60; show(); }; $('#tp').onclick = () => { sec += 60; end += 60000; show(); };
-  timer = setInterval(() => { if (!run) return; sec = Math.max(0, Math.ceil((end - Date.now()) / 1000)); if (!sec) { run = false; beep(); } show(); }, 250);
+  timer = setInterval(() => { if (!run) return; sec = Math.max(0, Math.ceil((end - Date.now()) / 1000)); if (!sec) { run = false; beep(); addLog(d.id, d.min); nap(); } show(); }, 250);
   const fill = v => {
     $('#cil').textContent = v.cil; $('#dav').textContent = v.davka; $('#tip').textContent = v.tip; $('#ch').innerHTML = v.ch.map(c => `<li>${c}</li>`).join('');
     const bs = build(v).steps;
@@ -208,25 +213,199 @@ function gen(sec, min, lvl) {
 }
 function training() {
   const o = store.get('gen', { s: 'zaklady', m: 30, l: 1 });
-  app.innerHTML = `<div class="in"><div class="head"><div><h1>Můj trénink</h1><p>Nech si sestavit jednotku podle času, nebo si cvičení přidávej z jejich detailu.</p></div></div>
+  app.innerHTML = `<div class="in"><div class="head"><div><h1>Můj trénink</h1><p>Nech si sestavit jednotku podle času, přidávej si cvičení z jejich detailu, nebo převezmi lekci z <a href="#plany">plánů</a>.</p></div></div>
   <div class="form"><label>Zaměření<select id="g1">${Object.keys(SEC).map(s => `<option value="${s}">${SEC[s].n}</option>`).join('')}</select></label><label>Délka<select id="g2">${[15, 30, 45, 60].map(m => `<option value="${m}">${m} minut</option>`).join('')}</select></label><label>Nejvýš úroveň<select id="g3">${[1, 2, 3].map(l => `<option value="${l}">${LVL[l]}</option>`).join('')}</select></label><button id="g4" class="prim">Sestavit nový</button></div><div id="pn"></div></div>`;
   $('#g1').value = o.s; $('#g2').value = o.m; $('#g3').value = o.l;
   let undo = null;
   const show = () => {
     store.set('plan', S.plan); const t = S.plan.reduce((a, x) => a + BY[x].min, 0);
-    $('#pn').innerHTML = (S.plan.length ? `<div class="row" style="justify-content:space-between"><div class="big">${t} min</div><a class="btn prim" href="#${S.plan[0]}">Začít prvním cvičením</a></div><ol class="plan">${S.plan.map((x, i) => `<li><a href="#${x}">${BY[x].nazev}</a><span class="meta">${SEC[BY[x].sec].n}, ${BY[x].min} min</span><span class="row"><button data-u="${i}" aria-label="Posunout výš: ${BY[x].nazev}" ${i ? '' : 'disabled'}>↑</button><button data-x="${i}">Odebrat</button></span></li>`).join('')}</ol>` : '<p style="padding:20px 0">Trénink je zatím prázdný. Vyber zaměření a délku a stiskni Sestavit nový.</p>') + (undo ? '<button id="un">Vrátit poslední změnu</button>' : '');
+    $('#pn').innerHTML = (S.plan.length ? `<div class="row" style="justify-content:space-between"><div class="big">${t} min</div><div class="row"><button class="prim" id="go">Spustit s hlasem</button><a class="btn" href="#${S.plan[0]}">Otevřít první cvičení</a></div></div><ol class="plan">${S.plan.map((x, i) => `<li><a href="#${x}">${BY[x].nazev}</a><span class="meta">${SEC[BY[x].sec].n}, ${BY[x].min} min</span><span class="row"><button data-u="${i}" aria-label="Posunout výš: ${BY[x].nazev}" ${i ? '' : 'disabled'}>↑</button><button data-x="${i}">Odebrat</button></span></li>`).join('')}</ol>` : '<p style="padding:20px 0">Trénink je zatím prázdný. Vyber zaměření a délku a stiskni Sestavit nový.</p>') + (undo ? '<button id="un">Vrátit poslední změnu</button>' : '');
     $('#pn').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { undo = S.plan; S.plan = S.plan.filter((_, i) => i !== +b.dataset.x); show(); });
     $('#pn').querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const i = +b.dataset.u; undo = S.plan; S.plan = [...S.plan]; [S.plan[i - 1], S.plan[i]] = [S.plan[i], S.plan[i - 1]]; show(); });
+    if (S.plan.length) $('#go').onclick = () => ride([...S.plan], 'Můj trénink', '', 'trenink');
     if (undo) $('#un').onclick = () => { S.plan = undo; undo = null; show(); };
   };
   $('#g4').onclick = () => { const v = { s: $('#g1').value, m: +$('#g2').value, l: +$('#g3').value }; store.set('gen', v); undo = S.plan; S.plan = gen(v.s, v.m, v.l); show(); };
   show();
 }
+/* ---------- záznam cvičení ---------- */
+const day = (t = Date.now()) => new Date(t).toLocaleDateString('sv'); // RRRR-MM-DD v místním čase
+const log = () => store.get('log', []).filter(x => BY[x.id]);
+const addLog = (id, m) => store.set('log', [...store.get('log', []), { d: day(), id, m: Math.max(1, Math.round(m)) }].slice(-3000));
+const lastOf = id => log().filter(x => x.id === id).map(x => x.d).sort().pop();
+const cz = d => { const [y, m, n] = d.split('-').map(Number); return `${n}. ${m}.${y === new Date().getFullYear() ? '' : ' ' + y}`; };
+const ago = d => Math.round((new Date(day()) - new Date(d)) / 864e5);
+const agoT = n => n <= 0 ? 'dnes' : n === 1 ? 'včera' : `před ${n} dny`;
+const toggleIn = (k, id) => { S[k] = S[k].includes(id) ? S[k].filter(x => x !== id) : [...S[k], id]; store.set(k, S[k]); };
+const mins = ids => ids.reduce((a, x) => a + BY[x].min, 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const copy = async (text, el) => { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } const o = el.textContent; el.textContent = ok ? 'Zkopírováno' : 'Kopírování se nepovedlo'; setTimeout(() => el.textContent = o, 2000); };
+const ride = (ids, name, key = '', back = '') => { store.set('run', { ids, name, key, back }); location.hash = 'jizda'; };
+
+/* ---------- plány ---------- */
+const PL = Object.fromEntries(PLANS.map(p => ['plan-' + p.id, p]));
+const les = () => store.get('les', []);
+const nextLes = p => p.l.findIndex((_, i) => !les().includes(p.id + ':' + i));
+const lekci = n => n + (n === 1 ? ' lekce' : n < 5 ? ' lekce' : ' lekcí');
+function plans() {
+  app.innerHTML = `<div class="in"><div class="head"><div><h1>Plány</h1><p>Hotové lekce, které na sebe navazují. Každou můžeš spustit s hlasem a nechat se provést od začátku do konce.</p></div></div>
+  <div class="cards plans">${PLANS.map(p => { const h = p.l.filter((_, i) => les().includes(p.id + ':' + i)).length; return `<a class="card ${SEC[p.sec].g}" href="#plan-${p.id}">${thumb(BY[p.l[p.l.length - 1].x.at(-1)])}<div><h3>${p.n}</h3><p>${p.d}</p><small>${SEC[p.sec].n}, ${lekci(p.l.length)}${h ? `, <span class="ok">hotovo ${h} z ${p.l.length}</span>` : ''}</small></div></a>`; }).join('')}</div></div>`;
+}
+function planView(p) {
+  const nx = nextLes(p);
+  app.innerHTML = `<div class="in"><div class="head"><div><a href="#plany">‹ Plány</a><h1>${p.n}</h1><p>${p.d} ${p.pro}</p></div>${nx >= 0 ? `<button class="prim" data-go="${nx}">${nx ? 'Pokračovat' : 'Začít'} ${nx + 1}. lekcí s hlasem</button>` : '<p class="ok">Celý plán máš hotový.</p>'}</div>
+  ${p.l.map((l, i) => { const k = p.id + ':' + i, h = les().includes(k); return `<section class="les${h ? ' done' : ''}"><div class="grp"><h2>${i + 1}. ${l.n}</h2><span class="meta">${mins(l.x)} min${h ? ', <span class="ok">hotovo</span>' : ''}</span></div>
+    <ol class="lx">${l.x.map(x => `<li><a href="#${x}">${BY[x].nazev}</a> <span class="meta">${BY[x].min} min, ${BY[x].cil.replace(/\.$/, '')}</span></li>`).join('')}</ol>
+    <p class="um"><b>Na další lekci jdi, až:</b> ${l.u[0].toLowerCase() + l.u.slice(1)}</p>
+    <div class="row"><button data-go="${i}">Spustit s hlasem</button><button data-my="${i}">Převzít do Mého tréninku</button><button data-h="${k}" aria-pressed="${h}">${h ? 'Hotovo' : 'Označit jako hotové'}</button></div></section>`; }).join('')}</div>`;
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const i = +b.dataset.go; ride(p.l[i].x, `${p.n}: ${p.l[i].n}`, p.id + ':' + i, 'plan-' + p.id); });
+  app.querySelectorAll('[data-my]').forEach(b => b.onclick = () => { if (S.plan.length && !confirm('Nahradit současný Můj trénink touto lekcí?')) return; S.plan = [...p.l[+b.dataset.my].x]; store.set('plan', S.plan); location.hash = 'trenink'; });
+  app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const k = b.dataset.h, a = les(), y = scrollY; store.set('les', a.includes(k) ? a.filter(x => x !== k) : [...a, k]); planView(p); scrollTo(0, y); });
+}
+
+/* ---------- jízda s hlasem ---------- */
+const csVoice = () => window.speechSynthesis?.getVoices().filter(v => /^cs/i.test(v.lang)).sort((a, b) => b.localService - a.localService)[0]; // hlas v zařízení mluví i bez signálu
+const spoken = s => s.replace(/(\d)\s*×/g, '$1 krát').replace(/(\d)\s*m\b/g, '$1 metrů').replace(/(\d)\s*s\b/g, '$1 sekund').replace(/(\d)\s*min\b/g, '$1 minut').replace(/(\d)\s*%/g, '$1 procent').replace(/\s*\([^)]*\)/g, '');
+let leave = null;
+function ice() {
+  const R = store.get('run', null), ids = (R?.ids || []).filter(x => BY[x]);
+  if (!ids.length) { location.replace('#plany'); return; }
+  document.body.classList.add('ride');
+  let n = 0, mode = 'ready', k = -1, pause = false, left = 0, spent = 0, last = Date.now(), cue = -1, said = new Set, tok = 0, to = 0, lock = null, dead = false, voice = store.get('voice', true);
+  const did = [], D = () => BY[ids[n]];
+  app.innerHTML = `<div class="ice"><div class="itop"><span id="ic"></span><button id="ix">Ukončit</button></div><div id="ib"></div><div id="ip"></div><div class="ictl" id="ik"></div></div>`;
+  const awake = async () => { try { if (!dead && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen'); } catch {} };
+  const vis = () => { if (mode !== 'ready' && mode !== 'end') awake(); };
+  document.addEventListener('visibilitychange', vis);
+  const hush = () => { tok++; clearTimeout(to); try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch {} };
+  // text se řekne, bez českého hlasu zůstane na displeji tak dlouho, aby šel přečíst
+  function say(text, cb) {
+    hush(); const my = tok, done = () => { if (my === tok) { tok++; clearTimeout(to); cb?.(); } }, est = 1400 + text.length * 72, v = csVoice();
+    if (voice && window.speechSynthesis && v) { const u = new SpeechSynthesisUtterance(spoken(text)); u.voice = v; u.lang = v.lang; u.rate = .95; const t0 = Date.now(); let bad = false; const soon = () => { const w = est - (Date.now() - t0); clearTimeout(to); to = setTimeout(done, Math.max(0, w)); }; u.onerror = () => { if (my === tok && !bad) { bad = true; soon(); } }; u.onend = () => { if (my !== tok || bad) return; Date.now() - t0 < est * .2 ? soon() : done(); }; ice.u = u; speechSynthesis.speak(u); to = setTimeout(done, est * 2 + 4000); }
+    else to = setTimeout(done, est);
+  }
+  const btns = a => { $('#ik').innerHTML = a.map(([t, , p], i) => `<button data-b="${i}" class="${p ? 'prim' : ''}">${t}</button>`).join(''); $('#ik').querySelectorAll('button').forEach((b, i) => b.onclick = a[i][1]); };
+  const body = (h, p, big = '') => { $('#ib').innerHTML = `${big !== '' ? `<div class="iclk" role="timer">${big}</div>` : ''}<h1>${h}</h1><p>${p}</p>`; };
+  const head = () => { $('#ic').textContent = `${n + 1}. z ${ids.length}: ${D().nazev}`; };
+  const pbtn = () => [pause ? 'Pokračovat' : 'Pauza', () => { pause = !pause; if (pause) { hush(); player?.pause(); } else if (mode === 'tell') tell(); else if (mode === 'go') player?.play(); ctl(); }, 1];
+  function ctl() {
+    if (mode === 'tell') btns([pbtn(), ['Rovnou jet', () => { pause = false; go(); }]]);
+    if (mode === 'go') btns([pbtn(), ['Zopakovat', () => { pause = false; k = 0; tell(true); }], ['Další', () => fin()]]);
+    if (mode === 'rest') btns([['Začít hned', () => begin(), 1], pbtn()]);
+  }
+  function begin() { // načte nákres a řekne název
+    pause = false; mode = 'tell'; k = -1; left = D().min * 60; spent = 0; said = new Set; head();
+    player?.stop(); $('#ip').innerHTML = ''; player = makePlayer($('#ip'), D()); tell();
+  }
+  function tell() {
+    mode = 'tell'; ctl(); const d = D();
+    if (k < 0) { body(d.nazev, d.cil); player.play(); say(`${d.nazev}. ${d.cil}`, () => { k = 0; tell(); }); return; }
+    if (k >= d.ph.length) { body('Kolik', d.davka); player.play(); say(`${d.davka}. Teď ty.`, go); return; }
+    const p = d.ph[k]; body(p.nazev, p.text); player.phase(k); say(`${p.nazev}. ${p.text}`, () => { k++; tell(); });
+  }
+  function go() { hush(); mode = 'go'; cue = -1; last = Date.now(); player.play(); beep(); ctl(); tick(); }
+  function fin() {
+    hush(); if (spent >= 30) { addLog(D().id, spent / 60); const o = did.find(x => x.id === D().id); if (o) o.s += spent; else did.push({ id: D().id, s: spent }); }
+    spent = 0; if (n + 1 >= ids.length) return end();
+    n++; mode = 'rest'; pause = false; left = 20; last = Date.now(); head(); player?.stop(); $('#ip').innerHTML = ''; player = makePlayer($('#ip'), D()); ctl(); tick(); say(`Hotovo. Další cvičení: ${D().nazev}.`);
+  }
+  function end() {
+    mode = 'end'; player?.stop(); player = null; $('#ip').innerHTML = ''; lock?.release?.().catch(() => {}); lock = null;
+    const ok = did.length * 2 >= ids.length; if (R.key && ok && !les().includes(R.key)) store.set('les', [...les(), R.key]);
+    const m = Math.round(did.reduce((a, x) => a + x.s, 0) / 60); $('#ic').textContent = R.name;
+    body(did.length ? 'Hotovo' : 'Nic se nezapsalo', did.length ? `${count(did.length)}, ${m} min. Je to zapsané v Pokroku. Co už umíš?` : 'Cvičení se zapíše, až ho děláš aspoň půl minuty.');
+    $('#ip').innerHTML = `<div class="row idone">${did.map(x => `<button data-d="${x.id}" aria-pressed="${S.done.includes(x.id)}">${BY[x.id].nazev}</button>`).join('')}</div>`;
+    $('#ip').querySelectorAll('button').forEach(b => b.onclick = () => { toggleIn('done', b.dataset.d); b.setAttribute('aria-pressed', S.done.includes(b.dataset.d)); });
+    btns([['Pokrok', () => location.hash = 'pokrok', 1], ['Zpět', () => location.hash = R.back || 'plany']]); if (did.length) say('Hotovo. Dobrá práce.');
+  }
+  function tick() {
+    const now = Date.now(), dt = (now - last) / 1000; last = now; if (pause || mode !== 'go' && mode !== 'rest') return;
+    left = Math.max(0, left - dt); const d = D(), sec = Math.ceil(left);
+    if (mode === 'rest') { body(`Další: ${d.nazev}`, 'Vydýchej se. Začne to samo.', mmss(sec)); if (!sec) begin(); return; }
+    const was = spent, tot = d.min * 60; spent = Math.min(tot, spent + dt); const mark = (key, at, text) => { if (was < at && spent >= at && !said.has(key)) { said.add(key); say(text); } };
+    const c = Math.floor(spent / 12) % d.ph.length;
+    if (c !== cue) { cue = c; body(d.ph[c].nazev, d.ph[c].text, mmss(sec)); } else $('.iclk').textContent = mmss(sec);
+    d.ch.forEach((x, i) => mark('c' + i, 40 + i * 50, `Pozor na chybu: ${x[0].toLowerCase() + x.slice(1)}.`));
+    mark('half', tot / 2, 'Polovina času.'); mark('end', tot - 15, 'Posledních patnáct sekund.');
+    if (!sec) { beep(); fin(); }
+  }
+  timer = setInterval(tick, 250);
+  $('#ix').onclick = () => { if (mode === 'go' || spent >= 30) { if (spent >= 30) { addLog(D().id, spent / 60); did.push({ id: D().id, s: spent }); } spent = 0; } hush(); if (did.length && mode !== 'end') end(); else location.hash = R.back || 'plany'; };
+  const ready = () => {
+    if (mode !== 'ready') return; const v = csVoice();
+    $('#ic').textContent = R.name; body(ids.length > 1 ? `${count(ids.length)}, ${mins(ids)} min` : D().nazev, 'Ke každému cvičení nejdřív uslyšíš postup, pak se spustí čas. Displej zůstane svítit. Na telefon koukej, jen když stojíš.');
+    $('#ip').innerHTML = `<div class="iset"><button id="iv" aria-pressed="${voice && !!v}" ${v ? '' : 'disabled'}>Český hlas: ${v ? voice ? 'zapnutý' : 'vypnutý' : 'není k dispozici'}</button>${v ? '' : '<p class="meta">Tento prohlížeč nemá český hlas. Pokyny uvidíš velkým písmem a konec času pípne.</p>'}</div>`;
+    $('#iv').onclick = () => { voice = !voice; store.set('voice', voice); ready(); };
+    btns([['Začít', () => { ac ??= window.AudioContext && new AudioContext(); ac?.resume?.(); awake(); begin(); }, 1]]);
+  };
+  ready(); window.speechSynthesis?.addEventListener?.('voiceschanged', ready);
+  leave = () => { dead = true; hush(); lock?.release?.().catch(() => {}); document.removeEventListener('visibilitychange', vis); window.speechSynthesis?.removeEventListener?.('voiceschanged', ready); document.body.classList.remove('ride'); };
+}
+
+/* ---------- pokrok ---------- */
+const share = (s, l) => { const a = DR.filter(d => d.sec === s && d.lvl === l); return a.length ? a.filter(d => S.done.includes(d.id)).length / a.length : 1; };
+function suggest() {
+  const L = log(), act = Object.keys(SEC).filter(s => S.done.concat(S.fav, L.map(x => x.id)).some(x => BY[x].sec === s)); if (!act.length) act.push('zaklady');
+  // vyšší úroveň až po většině nižší, na ledě navíc až po základech
+  const lvl = s => { let l = 1; while (l < 3 && share(s, l) >= .5 && ((s !== 'hokej' && s !== 'kraso') || share('zaklady', l) >= .4)) l++; return l; };
+  const q = act.map(s => { const m = lvl(s); return DR.filter(d => d.sec === s && d.lvl <= m && !S.done.includes(d.id)).sort((a, b) => a.lvl - b.lvl); }), out = [];
+  for (let i = 0; out.length < 4 && q.some(a => a[i]); i++) for (const a of q) if (a[i] && out.length < 4) out.push(a[i]);
+  return out;
+}
+function progress() {
+  const L = log(), by = {}; for (const x of L) if (!by[x.id] || x.d > by[x.id]) by[x.id] = x.d;
+  const mon = new Date(day() + 'T12:00'); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  const W = [...Array(8)].map((_, i) => { const a = new Date(mon); a.setDate(a.getDate() - 7 * (7 - i)); const b = new Date(a); b.setDate(b.getDate() + 6); const f = day(a), t = day(b), r = L.filter(x => x.d >= f && x.d <= t); return { f, t, m: r.reduce((s, x) => s + x.m, 0), n: new Set(r.map(x => x.d)).size }; });
+  const mx = Math.max(...W.map(w => w.m), 30), old = Object.entries(by).filter(([, d]) => ago(d) >= 14).sort((a, b) => a[1] < b[1] ? -1 : 1).slice(0, 8), dni = n => n + (n === 1 ? ' den' : n > 1 && n < 5 ? ' dny' : ' dní');
+  app.innerHTML = `<div class="in"><div class="head"><div><h1>Pokrok</h1><p>${L.length ? `Tento týden ${W[7].m} min, ${dni(W[7].n)} s tréninkem. Celkem ${L.reduce((a, x) => a + x.m, 0)} min.` : 'Zatím tu není žádný záznam. Zapíše se sám, když spustíš cvičení s hlasem nebo necháš doběhnout časovač.'}</p></div><a class="btn prim" href="#plany">Vybrat plán</a></div>
+  ${L.length ? `<section><h2>Minuty za týden</h2><div class="wk">${W.map((w, i) => `<div title="${cz(w.f)} až ${cz(w.t)}: ${w.m} min, ${dni(w.n)}"><span>${w.m || ''}</span><i style="height:${w.m ? Math.max(3, w.m / mx * 120) : 0}px"></i><small>${i === 7 ? 'teď' : cz(w.f)}</small></div>`).join('')}</div></section>` : ''}
+  <section><h2>Co umíš</h2><div class="kn">${Object.keys(SEC).map(s => { const a = DR.filter(d => d.sec === s), u = a.filter(d => S.done.includes(d.id)).length; return `<a href="#${s}"><span>${SEC[s].n}</span><i><b style="width:${u / a.length * 100}%"></b></i><span>${u} z ${a.length}</span></a>`; }).join('')}</div><p class="meta">Počítají se cvičení, která máš označená tlačítkem „Už umím“.</p></section>
+  <section><h2>Zkus dál</h2><p class="meta">Nejnižší úroveň, kterou ještě nemáš hotovou, z částí, kterým se věnuješ.</p><div class="cards" style="margin-top:12px">${suggest().map(card).join('')}</div></section>
+  ${old.length ? `<section><h2>Dlouho nezkoušené</h2><ol class="lx">${old.map(([x, d]) => `<li><a href="#${x}">${BY[x].nazev}</a> <span class="meta">${SEC[BY[x].sec].n}, naposledy ${agoT(ago(d))}</span></li>`).join('')}</ol><button id="ol">Spustit je s hlasem</button></section>` : ''}
+  ${L.length ? `<section><h2>Poslední záznamy</h2><ol class="lx">${L.map((x, i) => [x, i]).slice(-10).reverse().map(([x]) => `<li><a href="#${x.id}">${BY[x.id].nazev}</a> <span class="meta">${cz(x.d)}, ${x.m} min</span></li>`).join('')}</ol><button id="un">Smazat poslední záznam</button></section>` : ''}</div>`;
+  if (old.length) $('#ol').onclick = () => ride(old.map(x => x[0]), 'Dlouho nezkoušená', '', 'pokrok');
+  if (L.length) $('#un').onclick = () => { const a = store.get('log', []); a.pop(); store.set('log', a); progress(); };
+}
+
+/* ---------- hlášení chyb a kontrola trenérem ---------- */
+const REPO = 'https://github.com/gbread/na-hrane/issues/new';
+const plain = d => `${d.nazev} (${SEC[d.sec].n}, #${d.id})\n` + d.ph.map((p, i) => `${i + 1}. ${p.nazev}: ${p.text}${p.air || p.floor ? '' : ` [váha levá ${p.w} %, pravá ${100 - p.w} %]`}`).join('\n');
+const issue = d => `${REPO}?title=${encodeURIComponent('Chyba ve cvičení: ' + d.nazev)}&body=${encodeURIComponent('Co je špatně:\n\n\nJak to má být:\n\n\n---\n' + plain(d))}`;
+const RISK = ['Skoky', 'Piruety', 'Zastavení a změny směru', 'Brzdění', 'Kroky a obraty', 'Obraty', 'Figury'];
+function coach() {
+  const rev = () => store.get('rev', {}), gr = {}; for (const d of DR) (gr[SEC[d.sec].n + ': ' + d.g] ??= []).push(d);
+  const G = Object.entries(gr).sort((a, b) => { const r = x => { const i = RISK.indexOf(x[1][0].g); return i < 0 ? 99 : i; }; return r(a) - r(b); });
+  app.innerHTML = `<div class="in"><div class="head"><div><h1>Kontrola trenérem</h1><p>Texty všech cvičení pohromadě. Trenér u každého označí, jestli sedí, a případně napíše opravu. Riziková cvičení jsou první. Výsledek zkopíruj a pošli.</p></div><div class="row"><button id="rc" class="prim">Zkopírovat výsledek</button></div></div><p id="rs" class="meta" role="status"></p>
+  ${G.map(([n, a], i) => `<details class="rg" ${i ? '' : 'open'}><summary>${n} <span class="meta" data-g="${i}"></span></summary><div></div></details>`).join('')}</div>`;
+  const stat = () => { const r = rev(), v = DR.filter(d => r[d.id]?.s); $('#rs').textContent = `Zkontrolováno ${v.length} z ${DR.length}, k opravě ${v.filter(d => r[d.id].s === 'ne').length}.`; G.forEach(([, a], i) => $(`[data-g="${i}"]`).textContent = `${a.filter(d => r[d.id]?.s).length} z ${a.length}`); };
+  const put = (id, o) => { const r = rev(); r[id] = { ...r[id], ...o }; store.set('rev', r); stat(); };
+  app.querySelectorAll('.rg').forEach((el, i) => { const open = () => { const box = $('div', el); if (!el.open || box.innerHTML) return; const r = rev();
+    box.innerHTML = G[i][1].map(d => `<article data-r="${d.id}"><h3><a href="#${d.id}">${d.nazev}</a></h3><p>${d.cil} ${d.davka}.</p><ol>${d.ph.map(p => `<li><b>${p.nazev}.</b> ${p.text}${p.air || p.floor ? '' : ` <span class="meta">Levá ${p.w} %, pravá ${100 - p.w} %</span>`}</li>`).join('')}</ol><p class="meta">Chyby: ${d.ch.join('; ')}. Tip: ${d.tip}</p><div class="row"><button data-s="ok">Sedí</button><button data-s="ne">Opravit</button></div><textarea aria-label="Oprava: ${d.nazev}" placeholder="Co je špatně a jak to má být"></textarea></article>`).join('');
+    box.querySelectorAll('article').forEach(a => { const id = a.dataset.r, t = $('textarea', a), paint = () => { const s = rev()[id]?.s; a.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s)); t.hidden = s !== 'ne'; }; t.value = r[id]?.t || ''; t.oninput = () => put(id, { t: t.value }); a.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { put(id, { s: rev()[id]?.s === b.dataset.s ? '' : b.dataset.s }); paint(); }); paint(); }); }; el.ontoggle = open; open(); });
+  $('#rc').onclick = e => { const r = rev(), v = s => DR.filter(d => r[d.id]?.s === s); copy(`Na hraně, kontrola cvičení ${cz(day())}\n\nK opravě (${v('ne').length}):\n${v('ne').map(d => `- ${d.nazev} (#${d.id}): ${r[d.id].t || 'bez poznámky'}`).join('\n') || '-'}\n\nSedí (${v('ok').length}): ${v('ok').map(d => d.nazev).join(', ') || '-'}`, e.currentTarget); };
+  stat();
+}
+
+/* ---------- instalace a práce bez signálu ---------- */
+let inst = null; const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const web = !!$('link[rel=manifest]') && 'serviceWorker' in navigator;
+function mob() {
+  const el = $('#mob'); if (!el) return; if (!web || standalone) { el.hidden = true; return; }
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, ready = !!navigator.serviceWorker.controller;
+  el.hidden = false; el.innerHTML = `<div><h2>Do telefonu, i bez signálu</h2><p>${ready ? 'Aplikace je uložená v tomto zařízení a otevře se i na zimáku bez připojení.' : 'Aplikace se právě ukládá, aby šla otevřít i bez připojení.'} ${inst ? '' : ios ? 'Na plochu ji přidáš v Safari přes Sdílet a Přidat na plochu.' : 'Na plochu ji přidáš v nabídce prohlížeče, položka Nainstalovat nebo Přidat na plochu.'}</p></div>${inst ? '<button id="ins" class="prim">Přidat na plochu</button>' : ''}`;
+  if (inst) $('#ins').onclick = async () => { const p = inst; inst = null; await p.prompt(); mob(); };
+}
+if (web) {
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; mob(); }); addEventListener('appinstalled', () => { inst = null; mob(); });
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { mob(); if (!had) return; const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = 'Je tu nová verze. <button>Načíst</button>'; $('button', t).onclick = () => location.reload(); document.body.append(t); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+}
 function route() {
-  const id = location.hash.slice(1); player?.stop(); player = null; clearInterval(timer);
-  const sec = SEC[id] ? id : BY[id] ? BY[id].sec : id === 'trenink' ? 'trenink' : 'zaklady';
-  $('#nav').innerHTML = [...Object.keys(SEC).map(s => [s, SEC[s].n]), ['trenink', 'Můj trénink']].map(([s, n]) => `<a href="#${s}" ${s === sec ? 'aria-current="page"' : ''}>${n}</a>`).join('');
-  if (BY[id]) detail(BY[id]); else if (id === 'trenink') training(); else { if (SEC[id]) { S.q = ''; S.only = ''; } home(sec); }
+  const id = location.hash.slice(1); player?.stop(); player = null; clearInterval(timer); leave?.(); leave = null;
+  const sec = SEC[id] ? id : BY[id] ? BY[id].sec : PL[id] ? 'plany' : ['trenink', 'plany', 'pokrok', 'jizda', 'trener'].includes(id) ? id : 'zaklady';
+  $('#nav').innerHTML = [...Object.keys(SEC).map(s => [s, SEC[s].n]), ['plany', 'Plány'], ['trenink', 'Můj trénink'], ['pokrok', 'Pokrok']].map(([s, n]) => `<a href="#${s}" ${s === sec ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+  if (BY[id]) detail(BY[id]); else if (PL[id]) planView(PL[id]); else if (id === 'plany') plans(); else if (id === 'pokrok') progress(); else if (id === 'jizda') ice(); else if (id === 'trener') coach(); else if (id === 'trenink') training(); else { if (SEC[id]) { S.q = ''; S.only = ''; } home(sec); }
   const cur = $('#nav [aria-current]'); if (cur) $('#nav').scrollLeft = cur.offsetLeft - $('#nav').offsetLeft - 16;
   scrollTo(0, 0);
 }

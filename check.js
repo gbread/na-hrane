@@ -38,3 +38,7 @@ for(const d of D){const b=E.build(d);if(b.rings.length){let mx=0;b.steps.forEach
 
 // popis × pohyb: noha se na ledě nesmí protočit o víc než 60°, pokud nejde o trojku (c), piruetu nebo obrat na dvou
 for(const d of D){const b=E.build(d);d.ph.forEach((p,i)=>{if(p.air||p.floor||p.cusp||!p.len)return;const n=b.steps.findIndex(s=>s.i===i),s=b.steps[n];for(const k of'LR')if(s[k]){let tot=0,pr=null;for(let j=0;j<=60;j++){const q=E.state(b,n,j/60),a=q[k].ang-(q.B.h);if(q[k].lift<.02){if(pr!==null)tot+=Math.atan2(Math.sin(a-pr),Math.cos(a-pr));pr=a}else pr=null}if(Math.abs(tot)>1.05)console.log('nůž se protáčí',d.id,'/',p.nazev,k,(tot*57.3).toFixed(0)+'°')}})}
+
+// plány: všechna cvičení existují, v lekci se neopakují a sedí číslo v názvu
+{const P=require('./plans.js');for(const p of P){if(ids.has(p.id)||ids.has('plan-'+p.id))console.log('PLÁN kolize',p.id);p.l.forEach((l,i)=>{for(const x of l.x)if(!ids.has(x))console.log('PLÁN chybí cvičení',p.id,i+1,x);if(new Set(l.x).size<l.x.length)console.log('PLÁN dvakrát',p.id,i+1)});
+ console.log('plán',p.id,p.l.map(l=>l.x.reduce((a,x)=>a+(D.find(d=>d.id===x)?.min||0),0)+' min').join(', '))}}
